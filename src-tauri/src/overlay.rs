@@ -48,8 +48,8 @@ fn left_stick(slot: u32) -> Option<(i16, i16)> {
 
 /// Pushed past XInput's recommended dead zone (7849), so stick drift doesn't count.
 fn stick_pushed((x, y): (i16, i16)) -> bool {
-    let (x, y) = (x as i32, y as i32);
-    x * x + y * y > 7849i32.pow(2)
+    let (x, y) = (x as i64, y as i64);
+    x * x + y * y > 7849i64.pow(2)
 }
 
 /// Where the hotkey was pressed, captured before showing the overlay.
