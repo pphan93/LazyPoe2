@@ -19,6 +19,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LBUTTON, VK_RBUTTON};
+use windows::Win32::UI::Input::XboxController::{XINPUT_STATE, XInputGetState};
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOPMOST, IsWindowVisible, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE,
     SWP_NOSIZE, SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_EX_NOACTIVATE,
@@ -31,6 +32,25 @@ pub const OVERLAY_LABEL: &str = "overlay";
 /// Cursor distance, in logical pixels, that hides the overlay (EE2: 2.5rem).
 const CLOSE_DISTANCE: f64 = 40.0;
 const WATCH_INTERVAL: Duration = Duration::from_millis(16);
+
+/// Controllers plugged in now (XInput slots 0-3). Polling an empty slot is slow, so the
+/// watcher only polls these.
+fn connected_pads() -> Vec<u32> {
+    (0..4).filter(|&i| left_stick(i).is_some()).collect()
+}
+
+/// The left stick's position on this controller, or None if none is plugged in there.
+fn left_stick(slot: u32) -> Option<(i16, i16)> {
+    let mut state = XINPUT_STATE::default();
+    // SAFETY: valid out pointer; reads the controller, sends nothing.
+    (unsafe { XInputGetState(slot, &mut state) } == 0).then_some((state.Gamepad.sThumbLX, state.Gamepad.sThumbLY))
+}
+
+/// Pushed past XInput's recommended dead zone (7849), so stick drift doesn't count.
+fn stick_pushed((x, y): (i16, i16)) -> bool {
+    let (x, y) = (x as i32, y as i32);
+    x * x + y * y > 7849i32.pow(2)
+}
 
 /// Where the hotkey was pressed, captured before showing the overlay.
 #[derive(Clone, Copy)]
@@ -464,6 +484,10 @@ fn watch_cursor(app: AppHandle, generation: u64, anchor: Anchor, scale: f64) {
     // The overlay's place and size: when the app refits it (a currency picked, a list shorter),
     // the cursor may end up outside it without having moved.
     let mut last_rect = win::window_rect(overlay);
+    let pads = connected_pads();
+    // The left stick closes it, like moving the mouse away, once it has been let go: a stick
+    // still held when the overlay opened doesn't count.
+    let mut stick_armed = false;
     let reason;
 
     loop {
@@ -515,6 +539,12 @@ fn watch_cursor(app: AppHandle, generation: u64, anchor: Anchor, scale: f64) {
         }
         // Released by the copy (Alt, the shortcut's key) but still held: counted as held.
         let held = keep_open.iter().any(|&k| crate::hotkeys::key_held(k)) || opener_held() || crate::mod_check_repeating();
+        let stick = pads.iter().any(|&p| left_stick(p).is_some_and(stick_pushed));
+        if stick && stick_armed && !held {
+            reason = "controller stick moved";
+            break;
+        }
+        stick_armed |= !stick;
         if fg == overlay || inside || anchor.sticky || held {
             continue; // Interacting with the overlay, opened to stay, or a keep-open key held.
         }
@@ -561,6 +591,14 @@ fn invalidate_missing_game(state: &OverlayState, game_exists: bool) -> bool {
 #[cfg(test)]
 mod lifecycle_tests {
     use super::*;
+
+    #[test]
+    fn stick_counts_only_past_the_dead_zone() {
+        assert!(!stick_pushed((0, 0)));
+        assert!(!stick_pushed((5000, -5000))); // drift
+        assert!(stick_pushed((20000, 0)));
+        assert!(stick_pushed((i16::MIN, i16::MIN))); // no overflow at full tilt
+    }
 
     #[test]
     fn game_exit_invalidates_visible_hidden_and_pinned_sessions() {
