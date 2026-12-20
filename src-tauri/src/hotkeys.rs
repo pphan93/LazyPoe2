@@ -367,8 +367,13 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
     if code >= 0 && matches!(wparam.0 as u32, WM_KEYUP | WM_SYSKEYUP) {
         // SAFETY: for WH_KEYBOARD_LL, lparam points to a KBDLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-        if info.flags.0 & LLKHF_INJECTED.0 == 0 {
+        // Any release but the copy's own ends "released by the copy": the user's shortcut may
+        // itself be simulated (Steam Input sending Alt + V for a controller button), and its
+        // release would otherwise never count, leaving Alt "held" and the overlay stuck open.
+        if info.dwExtraInfo != crate::item_copy::OWN_INPUT {
             RELEASED_BY_COPY[(either_side(info.vkCode) & 0xFF) as usize].store(false, Ordering::SeqCst);
+        }
+        if info.flags.0 & LLKHF_INJECTED.0 == 0 {
             SWALLOW_REPEATS[(info.vkCode & 0xFF) as usize].store(false, Ordering::SeqCst);
         }
     }

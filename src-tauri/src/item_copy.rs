@@ -126,6 +126,10 @@ fn send_copy() {
     }
 }
 
+/// Tags LazyPoe2's own simulated keys, so the keyboard hook can tell them from another
+/// app's (Steam Input, reWASD, AutoHotkey sending the user's shortcut).
+pub(crate) const OWN_INPUT: usize = 0x4C50_3243; // "LP2C"
+
 pub(crate) fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
@@ -135,7 +139,7 @@ pub(crate) fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
                 wScan: 0,
                 dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: OWN_INPUT,
             },
         },
     }
