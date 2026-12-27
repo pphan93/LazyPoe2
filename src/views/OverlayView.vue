@@ -474,6 +474,8 @@ onMounted(async () => {
     }),
   );
   unlisteners.push(await listen("ocr-cancelled", () => { ocrRevision++; screenRead.value = null; }));
+  // Controller right stick, sent to this window only.
+  unlisteners.push(await getCurrentWindow().listen<number>("overlay-scroll", ({ payload }) => panel.value?.scrollBy(0, payload)));
   unlisteners.push(
     // The image of a screen read, before its text: is the game's Currency tab on it?
     await listen<{ session: number; window: string; stash: Stash }>("screen-stash", ({ payload }) => {

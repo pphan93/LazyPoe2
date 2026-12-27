@@ -40,11 +40,28 @@ fn connected_pads() -> Vec<u32> {
     (0..4).filter(|&i| left_stick(i).is_some()).collect()
 }
 
-/// The left stick's position on this controller, or None if none is plugged in there.
-fn left_stick(slot: u32) -> Option<(i16, i16)> {
+/// Both sticks on this controller (left x, left y, right y), or None if none is plugged in there.
+fn sticks(slot: u32) -> Option<((i16, i16), i16)> {
     let mut state = XINPUT_STATE::default();
     // SAFETY: valid out pointer; reads the controller, sends nothing.
-    (unsafe { XInputGetState(slot, &mut state) } == 0).then_some((state.Gamepad.sThumbLX, state.Gamepad.sThumbLY))
+    (unsafe { XInputGetState(slot, &mut state) } == 0)
+        .then_some(((state.Gamepad.sThumbLX, state.Gamepad.sThumbLY), state.Gamepad.sThumbRY))
+}
+
+/// The left stick's position on this controller, or None if none is plugged in there.
+fn left_stick(slot: u32) -> Option<(i16, i16)> {
+    sticks(slot).map(|(left, _)| left)
+}
+
+/// Pixels to scroll the overlay this tick for the right stick's height: none inside XInput's
+/// right dead zone (8689), up to 20 at full tilt (about 1250 px/s). Stick up scrolls up.
+fn scroll_step(y: i16) -> f64 {
+    const DEAD: f64 = 8689.0;
+    let y = y as f64;
+    if y.abs() <= DEAD {
+        return 0.0;
+    }
+    -(y - DEAD.copysign(y)) / (32767.0 - DEAD) * 20.0
 }
 
 /// Pushed past XInput's recommended dead zone (7849), so stick drift doesn't count.
@@ -578,6 +595,11 @@ fn watch_cursor(app: AppHandle, generation: u64, anchor: Anchor, scale: f64, bef
             dismiss_without_game(&app);
             return;
         }
+        // The right stick scrolls the overlay; the game keeps the input (the overlay never has focus).
+        let scroll: f64 = pads.iter().filter_map(|&p| sticks(p)).map(|(_, ry)| scroll_step(ry)).sum();
+        if scroll != 0.0 {
+            let _ = app.emit_to(current_label(&app), "overlay-scroll", scroll);
+        }
         let cursor = cursor_pos();
         let area = area_of(overlay); // Live: the user may have moved or resized it.
         let fg = foreground();
@@ -655,6 +677,14 @@ fn invalidate_missing_game(state: &OverlayState, game_exists: bool) -> bool {
 #[cfg(test)]
 mod lifecycle_tests {
     use super::*;
+
+    #[test]
+    fn right_stick_scrolls_past_the_dead_zone() {
+        assert_eq!(scroll_step(0), 0.0);
+        assert_eq!(scroll_step(8000), 0.0); // drift
+        assert!(scroll_step(i16::MAX) < -19.9); // up: scrolls up, full speed
+        assert!(scroll_step(i16::MIN) > 19.9); // down
+    }
 
     #[test]
     fn stick_counts_only_past_the_dead_zone() {
