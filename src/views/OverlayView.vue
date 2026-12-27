@@ -24,7 +24,7 @@ import { profileRules, saveProfileRules } from "../profiles";
 import type { MapCheck } from "../settings";
 import { readCurrency } from "../wealth/reader";
 import { shortPrice, stashLabels, type Stash } from "../wealth/stash-labels";
-import { inList, noteAnchor, unpricedRewards, type ScreenLine } from "../item/screen-read";
+import { GEM_REWARD, inList, noteAnchor, unpricedRewards, type ScreenLine } from "../item/screen-read";
 import { inTooltip, wellNotes } from "../item/screen-base";
 import { hasModPool, readTiers, screenItem } from "../item/screen-families";
 import { matchPriced } from "../item/screen-language";
@@ -38,7 +38,7 @@ import { applyLanguage, t } from "../i18n";
 import { debugState, watchDebugState } from "../debug";
 import type { ItemCopyEvent } from "../events";
 import { applyStrikeRemoved, applyTextColors, changesBetween, getSettings, saveSettings, type Settings } from "../settings";
-import { priceLabel, prices, refreshPrices } from "../prices";
+import { priceLabel, prices, refreshPrices, valueLabel } from "../prices";
 import { followLeague, LEAGUE_UNKNOWN } from "../league";
 import { modData } from "../mod-data";
 import { UNKNOWN_BASE, tradeSearch, tradeUrl } from "../item/trade";
@@ -46,6 +46,7 @@ import { debugLog } from "../debug";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { DONATE_URL } from "../links";
 import { frameOwner } from "../frame-owner";
+import { createTradePrices } from "../stash-prices";
 
 type ResizeDirection = Parameters<ReturnType<typeof getCurrentWindow>["startResizeDragging"]>[0];
 
@@ -473,7 +474,7 @@ onMounted(async () => {
       dragging.value = false;
     }),
   );
-  unlisteners.push(await listen("ocr-cancelled", () => { ocrRevision++; screenRead.value = null; }));
+  unlisteners.push(await listen("ocr-cancelled", () => { ocrRevision++; screenRead.value = null; tradePrices.hidden(); }));
   // Controller right stick, sent to this window only.
   unlisteners.push(await getCurrentWindow().listen<number>("overlay-scroll", ({ payload }) => panel.value?.scrollBy(0, payload)));
   unlisteners.push(
@@ -570,6 +571,8 @@ onUnmounted(() => {
   window.removeEventListener("resize", onResize);
   window.removeEventListener("tooltip-space", onTooltipSpace);
 });
+/** Prices asked of the trade site by a screen read: the user's stash tab, a reward list's gems. */
+const tradePrices = createTradePrices({ settings: () => settings.value, league: () => league.value, busy: () => shown.value && tradeMode.value });
 /** The last screen read whose image was looked at for the Currency tab. */
 let stashRead: { session: number; shown: Promise<boolean> } | undefined;
 /**
@@ -577,9 +580,19 @@ let stashRead: { session: number; shown: Promise<boolean> } | undefined;
  * above. False when that tab isn't on screen, or without prices: the read goes on as for anything else.
  */
 async function showStashLabels(stash: Stash, session: number): Promise<boolean> {
-  const units = settings.value?.prices?.enabled ? settings.value.prices.units : [];
   try {
     const data = new Uint8Array(await invoke<ArrayBuffer>("screen_read_stash", { session }));
+    if (await showCurrencyLabels(stash, data, session)) return true;
+    // Any other tab, when its prices are turned on (Options → Experimental).
+    return !!settings.value?.prices?.enabled && (await tradePrices.showTab({ width: stash.width, height: stash.height, data, game: stash.game }, stash, session));
+  } catch {
+    return false;
+  }
+}
+
+async function showCurrencyLabels(stash: Stash, data: Uint8Array, session: number): Promise<boolean> {
+  const units = settings.value?.prices?.enabled ? settings.value.prices.units : [];
+  try {
     const quote = prices.snapshot;
     if (!quote || !units.length) return false;
     const rows = readCurrency({ width: stash.width, height: stash.height, data, game: stash.game });
@@ -607,7 +620,7 @@ async function showStashLabels(stash: Stash, session: number): Promise<boolean> 
 type PriceTag = { x: number; y: number; height: number; text: string; muted: boolean; key: string; value?: number };
 /** The labels last put (without the note), to keep a line one read misses (read again: same page). */
 let lastTags: PriceTag[] = [];
-async function showPriceLabels(lines: ScreenLine[], again = false, session?: number): Promise<boolean> {
+async function showPriceLabels(lines: ScreenLine[], again = false, session?: number, searched = false): Promise<boolean> {
   const units = settings.value?.prices?.enabled ? settings.value.prices.units : [];
   const values = prices.snapshot?.values;
   if (!values || !units.length) return false;
@@ -619,10 +632,17 @@ async function showPriceLabels(lines: ScreenLine[], again = false, session?: num
   const found = matched.filter((m) => kept.has(m));
   const unpriced = rewards.filter((l) => kept.has(l));
   if (!found.length && !unpriced.length) return false;
+  // Before the labels, so that they say which gems are being searched.
+  if (!searched) tradePrices.priceGems(unpriced.map((l) => l.text), () => showPriceLabels(lines, false, session, true));
+  const gemTag = (line: ScreenLine): Pick<PriceTag, "text" | "muted" | "value"> => {
+    const price = tradePrices.gemPrice(line.text);
+    if (typeof price === "number") return { text: valueLabel(price, units), muted: false, value: price };
+    return { text: price === "wait" ? "…" : price === null ? t("few listings") : "no economy quote", muted: true };
+  };
   const tags: PriceTag[] = [
     ...found.map((m) => ({ x: m.x + m.width, y: m.y, height: m.height, text: priceLabel(m.name, units, m.count) || "?", muted: false, key: m.name, value: values[m.name] === undefined ? undefined : values[m.name] * m.count })),
     // Rewards poe.ninja has no price for (named skill and support gems…): said so, greyed.
-    ...unpriced.map((l) => ({ x: l.x + l.width, y: l.y, height: l.height, text: /^(skill|support)\s*[:;]/i.test(l.text.trim()) ? "no economy quote" : t("no price"), muted: true, key: l.text })),
+    ...unpriced.map((l) => ({ x: l.x + l.width, y: l.y, height: l.height, key: l.text, ...(GEM_REWARD.test(l.text) ? gemTag(l) : { text: t("no price"), muted: true }) })),
   ];
   // Read again on the same page (most lines found again): a line this read missed keeps its
   // label, so it doesn't blink on and off from one read to the next.
@@ -655,6 +675,7 @@ async function showPriceLabels(lines: ScreenLine[], again = false, session?: num
     await invoke("show_labels", { session, labels, names: [...found.map((m) => m.name), ...unpriced.map(l=>l.text)] });
     return true;
   } catch {
+    tradePrices.hidden();
     // A rejected label session must never fall back to reopening the OCR panel.
     return true;
   }

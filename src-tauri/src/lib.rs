@@ -267,7 +267,7 @@ fn screen_read(app: &AppHandle) {
         let scale = if game.height <= 1600 { 2 } else { 1 };
         let read = image.and_then(|image| {
             if labels::session_current(session)
-                && let Some(stash) = wealth::keep_stash(session, &image, (game.left, game.top))
+                && let Some(stash) = wealth::keep_stash(session, &image, (game.left, game.top), settings::current(&app).stash_prices)
             {
                 let _ = app.emit("screen-stash", ScreenStashEvent { session, window: overlay::current_label(&app), stash });
             }

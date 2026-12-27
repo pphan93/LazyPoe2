@@ -25,6 +25,8 @@ pub const LABELS: &str = "labels";
 /// How long the labels stay: time to read a list, without staying long over another page.
 const SHOWN_FOR: Duration = Duration::from_secs(10);
 static SHOWN: AtomicBool = AtomicBool::new(false);
+/// When labels were last put: prices that come one by one keep them on screen.
+static SHOWN_AT: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// The player pressed a key, clicked or scrolled since the last screen read began. Only that: not
 /// which key, nor how many times.
@@ -83,6 +85,9 @@ pub struct Label {
     /// The width of the stash cell this price is written in, at its bottom; 0: beside a line.
     #[serde(default)]
     pub cell: i32,
+    /// In a quad tab's cell: larger for its width.
+    #[serde(default)]
+    pub compact: bool,
 }
 
 /// The screen area to read again, in screen pixels.
@@ -134,10 +139,11 @@ pub fn show_labels(app: AppHandle, labels: Vec<Label>, names: Vec<String>, sessi
         hide_labels(app);
         return Err("expired screen read".into());
     }
-    let since = Instant::now();
+    *SHOWN_AT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
     std::thread::spawn(move || {
         while session_current(session) {
-            if must_hide(since.elapsed(), win::is_game_focused(), input_seen()) {
+            let shown_for = SHOWN_AT.lock().unwrap_or_else(|e| e.into_inner()).map_or(Duration::ZERO, |at| at.elapsed());
+            if must_hide(shown_for, win::is_game_focused(), input_seen()) {
                 // Unless a new read began just now: it isn't cancelled.
                 if end_session(session) {
                     clear(&app);

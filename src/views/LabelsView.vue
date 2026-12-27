@@ -7,21 +7,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { chosenBestColor, getSettings, type Settings } from "../settings";
 import { readable } from "../readable-color";
+import type { Label } from "./labels";
 
-interface Label {
-  x: number;
-  y: number;
-  height: number;
-  text: string;
-  /** A reward without a price: greyed. */
-  muted?: boolean;
-  /** The note while the list is read again by itself: "OCR ON", green dot. */
-  live?: boolean;
-  /** The most expensive line: in the chosen colour. */
-  best?: boolean;
-  /** The width of the stash cell the price is written in; 0: beside a line. */
-  cell?: number;
-}
 const labels = ref<Label[]>([]);
 /** Hidden while the game isn't in front (the window stays on top of everything). */
 const away = ref(false);
@@ -29,7 +16,7 @@ let enabled = false;
 /** Beside the line read, or along the bottom of its cell, small enough to stay in it. */
 const place = (l: Label) =>
   l.cell
-    ? { left: `${l.x / dpr()}px`, width: `${l.cell / dpr()}px`, top: `${(l.y + l.height) / dpr()}px`, fontSize: `${(l.cell * 0.17) / dpr()}px` }
+    ? { left: `${l.x / dpr()}px`, width: `${l.cell / dpr()}px`, top: `${(l.y + l.height) / dpr()}px`, fontSize: `${(l.compact ? Math.min(l.cell * 0.3, 12 * dpr()) : l.cell * 0.17) / dpr()}px` }
     : { left: `${l.x / dpr() + 10}px`, top: `${(l.y + l.height / 2) / dpr()}px` };
 const bestColor = ref("var(--accent)");
 let unlisten: UnlistenFn | undefined;

@@ -206,6 +206,10 @@ export interface Settings {
   /** The most expensive line's price label stands out, in this colour ("#rrggbb"). */
   screenReadBest: boolean;
   screenReadBestColor: string;
+  /** Experimental: a screen read prices the user's public stash tab, with trade searches. Off by default. */
+  stashPrices: boolean;
+  /** Experimental: a screen read searches the price of the skill and support gems of a reward list. Off by default. */
+  gemRewardPrices: boolean;
   /** Text colours of the item view ("#rrggbb"). */
   textColors: { currentMods: string; possibleMods: string; canRoll: string; destructive: string; priceBars: string };
   /** Currencies ticked in the overlay's currency bar when an item is shown (if usable on it). */

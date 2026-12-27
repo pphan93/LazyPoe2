@@ -90,7 +90,7 @@ LazyPoe2 uses clipboard text, screen reading and online data rather than game me
 - the normal item checks request **one item copy per key press**; optional chat commands are described below;
 - it only uses the **clipboard** (the game's own item copy, read once per key press), the **Client.txt** log file (read only), online data from **the official trade site and poe.ninja** and, on manual screen reads, a **capture of the game window** (Windows OCR for Alt + B; a fixed-layout Currency reader for Wealth and for Alt + B on the Currency tab) (read only, nothing sent to the game).
 
-The trade site's addresses that LazyPoe2 uses for prices and searches are the ones its own pages use: they are **not in [GGG's list of documented APIs](https://www.pathofexile.com/developer/docs/reference)**. LazyPoe2 only asks them when you check a price or press Search, follows the limits the site sends back, and names itself in each request.
+The trade site's addresses that LazyPoe2 uses for prices and searches are the ones its own pages use: they are **not in [GGG's list of documented APIs](https://www.pathofexile.com/developer/docs/reference)**. LazyPoe2 only asks them when you check a price or press Search (or, if you turn on the experimental stash or gem reward prices, for a while after the screen read key: spaced out, 400 searches in 6 hours at most), follows the limits the site sends back, and names itself in each request.
 
 Two optional chat commands are **off by default**, each with its own switch: F5 sends `/hideout` (your own hideout), and Wealth can offer **Send /played**. One key press or one click opens the chat, pastes the command and sends it, once.
 
@@ -148,6 +148,7 @@ Two optional chat commands are **off by default**, each with its own switch: F5 
 **Reading the screen** *(experimental, can be turned off)*
 
 - 👁️ **Alt + B** reads the game window with Windows' own text recognition, only when you press it: on the **Runeshape tome**, each rune's poe.ninja price appears beside its line until you press a key, click or scroll (10 seconds at most; press again to read the page again); on the game's **Currency tab**, the price of each stack is written in its cell, with the total above ("?" when an amount can't be read for certain); on the **Well of Souls**, the tier of each option, for the item whose name is on screen (it is named above the tiers). If the item isn't recognised, a message says what to do. OCR can miss or misread lines; verify the item type and result before choosing.
+- 💰 **Stash and Expedition gem prices** *(experimental, off by default)* — in Options → Experimental. With **Alt + B** on one of your **public stash tabs** (normal or quad, without a price on it), each item gets its price in its cells: poe.ninja for currency, one trade search for anything else. On the **Runeshape tome**, the skill and support gems poe.ninja has no price for are searched too.
 
 **Everything else**
 
@@ -232,7 +233,7 @@ Builds made from the public source use a placeholder key for donor codes, so cod
 
 ## Licence
 
-[GPL-3.0](LICENSE). Path of Exile is a trademark of Grinding Gear Games. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+[GPL-3.0](LICENSE). Two files adapted from [Kalandra](https://github.com/davidcristian/Kalandra) stay under the AGPL-3.0: see [src/stash-prices/NOTICE.md](src/stash-prices/NOTICE.md). Path of Exile is a trademark of Grinding Gear Games. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
 Interface action and navigation icons use [Lucide](https://lucide.dev), licensed under ISC, with inherited Feather icons under MIT. Both notices are included in [public/lucide-LICENSE.txt](public/lucide-LICENSE.txt) and distributed with the frontend.
 

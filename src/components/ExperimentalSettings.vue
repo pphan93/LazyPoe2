@@ -32,7 +32,7 @@ onUnmounted(() => unlisten?.());
 </script>
 
 <template>
-  <p class="help">{{ t("Named Skill/Support rewards may have no poe.ninja economy quote. Their level, quality and sockets affect trade prices. Copy the obtained gem and use Price check for a matching trade search; no trade searches are sent automatically for OCR reward rows.") }}</p>
+  <p v-if="!settings?.gemRewardPrices" class="help">{{ t("Named Skill/Support rewards may have no poe.ninja economy quote. Their level, quality and sockets affect trade prices. Copy the obtained gem and use Price check for a matching trade search; no trade searches are sent automatically for OCR reward rows.") }}</p>
   <section v-if="settings" class="experimental">
     <h2>{{ t("Experimental") }} <span class="badge">{{ t("beta") }}</span></h2>
     <label class="check">
@@ -75,6 +75,20 @@ onUnmounted(() => unlisten?.());
             @change="setBest({ screenReadBestColor: ($event.target as HTMLInputElement).value })"
         /></span>
         <span class="help">{{ t("Its price label is drawn in this colour, so the best reward of a list (tome, stash tab…) shows at a glance.") }}</span>
+      </span>
+    </label>
+    <label class="check sub" :class="{ off: !settings.screenRead }">
+      <input type="checkbox" :checked="settings.stashPrices" :disabled="!settings.screenRead" @change="setBest({ stashPrices: !settings.stashPrices })" />
+      <span>
+        <span class="name">{{ t("Price the items of my public stash tab") }}</span>
+        <span class="help">{{ t("Open a normal or quad tab that is public, without a price on it, and press the screen read key: each item gets its price. Currency uses poe.ninja; any other item takes one trade search, at most one every 15 seconds, which go on after the labels hide: press the key again to see the new prices. Needs your account name (Options → Price check). Reads your newest 100 items without a price.") }}</span>
+      </span>
+    </label>
+    <label class="check sub" :class="{ off: !settings.screenRead }">
+      <input type="checkbox" :checked="settings.gemRewardPrices" :disabled="!settings.screenRead" @change="setBest({ gemRewardPrices: !settings.gemRewardPrices })" />
+      <span>
+        <span class="name">{{ t("Search the price of gems in the Expedition rewards") }}</span>
+        <span class="help">{{ t("poe.ninja has no price for most skill and support gems: the key press that reads the list also starts one trade search for each of them, at most one every 3 seconds, while the labels are shown. A price is kept for an hour.") }}</span>
       </span>
     </label>
   </section>

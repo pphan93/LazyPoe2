@@ -48,6 +48,12 @@ fn stash_size(width: i32, height: i32) -> (i32, i32) {
     (width.min(height * 65 / 100), height * 75 / 100)
 }
 
+/// The same with room for the controller layout, whose stash is further right, most of all on a wide screen.
+fn wide_size(width: i32, height: i32) -> (i32, i32) {
+    let extra = (width - height * 16 / 9).max(0);
+    (width.min(height * 83 / 100 + extra * 43 / 100), height * 77 / 100)
+}
+
 /// The stash part of the last screen read's image, for the overlay to look for the Currency tab in.
 /// In memory only: taken once, or replaced by the next read's.
 static STASH: Mutex<Option<(u64, Image)>> = Mutex::new(None);
@@ -64,19 +70,19 @@ pub struct Stash {
 }
 
 /// Keeps the stash part of a screen read's image: the screen is never captured a second time for
-/// it. None (nothing kept) at heights reader.ts can't read.
-pub fn keep_stash(session: u64, image: &Image, (x, y): (i32, i32)) -> Option<Stash> {
-    let part = stash_part(image);
+/// it. None (nothing kept) at heights reader.ts can't read. `wide`: any stash tab, not only the Currency one.
+pub fn keep_stash(session: u64, image: &Image, (x, y): (i32, i32), wide: bool) -> Option<Stash> {
+    let part = stash_part(image, wide);
     let stash = part.as_ref().map(|p| Stash { width: p.width, height: p.height, x, y, game: Size { width: image.width, height: image.height } });
     *STASH.lock().unwrap_or_else(|e| e.into_inner()) = part.map(|p| (session, p));
     stash
 }
 
-fn stash_part(image: &Image) -> Option<Image> {
+fn stash_part(image: &Image, wide: bool) -> Option<Image> {
     if !HEIGHTS.contains(&image.height) {
         return None;
     }
-    let (width, height) = stash_size(image.width, image.height);
+    let (width, height) = if wide { wide_size(image.width, image.height) } else { stash_size(image.width, image.height) };
     let row = (image.width * 4) as usize;
     let pixels = image.pixels.chunks_exact(row).take(height as usize).flat_map(|r| &r[..(width * 4) as usize]).copied().collect();
     Some(Image { width, height, pixels })
@@ -180,16 +186,19 @@ mod tests {
     fn a_screen_read_hands_over_its_own_image_once() {
         // Each pixel holds its position: the part kept is the top-left one.
         let image = |width: i32, height: i32| Image { width, height, pixels: (0..width * height).flat_map(i32::to_le_bytes).collect() };
-        let part = stash_part(&image(1920, 1080)).unwrap();
+        let part = stash_part(&image(1920, 1080), false).unwrap();
         assert_eq!((part.width, part.height, part.pixels.len()), (702, 810, 702 * 810 * 4));
         assert_eq!(part.pixels[702 * 4..702 * 4 + 4], 1920i32.to_le_bytes());
-        assert!(stash_part(&image(1600, 900)).is_none());
+        assert!(stash_part(&image(1600, 900), false).is_none());
+        let wide = stash_part(&image(1920, 1080), true).unwrap();
+        assert_eq!((wide.width, wide.height), (896, 831));
+        assert_eq!(wide_size(3440, 1440), (1573, 1108));
 
-        assert!(keep_stash(7, &image(1920, 1080), (-7, 5)).is_some_and(|s| (s.x, s.y, s.game.width, s.game.height) == (-7, 5, 1920, 1080)));
+        assert!(keep_stash(7, &image(1920, 1080), (-7, 5), false).is_some_and(|s| (s.x, s.y, s.game.width, s.game.height) == (-7, 5, 1920, 1080)));
         assert!(screen_read_stash(7).is_ok());
         assert!(screen_read_stash(7).is_err());
         // Another read's image is never given.
-        keep_stash(8, &image(1920, 1080), (0, 0));
+        keep_stash(8, &image(1920, 1080), (0, 0), false);
         assert!(screen_read_stash(9).is_err());
     }
 

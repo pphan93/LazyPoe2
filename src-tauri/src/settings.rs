@@ -621,6 +621,10 @@ pub struct Settings {
     /// The most expensive line's price label stands out, in this colour ("#rrggbb").
     pub screen_read_best: bool,
     pub screen_read_best_color: String,
+    /// Experimental: a screen read prices the user's public stash tab, with trade searches. Off by default.
+    pub stash_prices: bool,
+    /// Experimental: a screen read searches the price of the gems of a reward list. Off by default.
+    pub gem_reward_prices: bool,
     pub text_colors: TextColors,
     /// Currency ids ticked in the overlay's currency bar when an item is shown (if usable on it).
     pub default_currencies: Vec<String>,
@@ -690,6 +694,8 @@ impl Default for Settings {
             screen_read_interval: 2.0,
             screen_read_best: true,
             screen_read_best_color: "#2fd6a6".into(),
+            stash_prices: false,
+            gem_reward_prices: false,
             text_colors: TextColors::default(),
             default_currencies: BASIC_CURRENCIES.iter().map(|c| c.to_string()).collect(),
             currency_multi: false,
