@@ -1,6 +1,7 @@
 // Weapon DPS from the properties the game puts in the copied text (they already include
 // quality and the weapon's own mods).
 
+import { ALL_WORDS, everyWord, firstMatch } from "./game-words";
 import type { ParsedItem } from "./parser";
 
 export type Range = [number, number];
@@ -18,21 +19,16 @@ export interface WeaponStats {
   attacksPerSecond: number;
 }
 
-const NUMBER = String.raw`\d+(?:[.,]\d+)?`;
-const RANGE = new RegExp(String.raw`(\d+)-(\d+)`, "g");
+const RANGE = new RegExp(String.raw`(\d+)(?:-| 到 )(\d+)`, "g"); // "66 到 122" in Chinese
 const LINES = {
-  physical: /^(?:Physical Damage|D[ée]g[âa]ts physiques) ?: (.+)$/i,
-  elemental:
-    /^(?:Elemental Damage|Fire Damage|Cold Damage|Lightning Damage|D[ée]g[âa]ts (?:[ée]l[ée]mentaires|de feu|de froid|de foudre)) ?: (.+)$/i,
-  chaos: /^(?:Chaos Damage|D[ée]g[âa]ts de chaos) ?: (.+)$/i,
-  attacksPerSecond: new RegExp(String.raw`^(?:Attacks per Second|Attaques par seconde) ?: (${NUMBER})`, "i"),
+  physical: everyWord((w) => w.weapon.physical),
+  elemental: everyWord((w) => w.weapon.elemental),
+  chaos: everyWord((w) => w.weapon.chaos),
+  attacksPerSecond: everyWord((w) => w.weapon.attacksPerSecond),
 };
-
-const ELEMENT_LINES: Record<Element, RegExp> = {
-  fire: /^(?:Fire Damage|D[ée]g[âa]ts de feu) ?:/i,
-  cold: /^(?:Cold Damage|D[ée]g[âa]ts de froid) ?:/i,
-  lightning: /^(?:Lightning Damage|D[ée]g[âa]ts de foudre) ?:/i,
-};
+/** The values of a weapon's "Physical Damage" line. */
+export const physicalLine = (line: string) => firstMatch(LINES.physical, line);
+const isElement = (e: Element, line: string) => ALL_WORDS.some((w) => w.weapon.elements[e].test(line));
 
 const ranges = (text: string): Range[] => [...text.matchAll(RANGE)].map((m) => [Number(m[1]), Number(m[2])]);
 const sum = (list: Range[]): Range | undefined =>
@@ -49,11 +45,11 @@ export function parseWeaponStats(lines: string[]): WeaponStats | undefined {
   for (const line of lines) {
     const text = line.trim();
     let m: RegExpExecArray | null;
-    if ((m = LINES.attacksPerSecond.exec(text))) aps = Number(m[1].replace(",", "."));
-    else if ((m = LINES.physical.exec(text))) physical.push(...ranges(m[1]));
-    else if ((m = LINES.chaos.exec(text))) chaos.push(...ranges(m[1]));
-    else if ((m = LINES.elemental.exec(text))) {
-      const element = ELEMENTS.find((e) => ELEMENT_LINES[e].test(text));
+    if ((m = firstMatch(LINES.attacksPerSecond, text))) aps = Number(m[1].replace(",", "."));
+    else if ((m = firstMatch(LINES.physical, text))) physical.push(...ranges(m[1]));
+    else if ((m = firstMatch(LINES.chaos, text))) chaos.push(...ranges(m[1]));
+    else if ((m = firstMatch(LINES.elemental, text))) {
+      const element = ELEMENTS.find((e) => isElement(e, text));
       for (const range of ranges(m[1])) {
         elemental.push(range);
         elements.push(element);
