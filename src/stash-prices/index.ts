@@ -97,7 +97,7 @@ export function createTradePrices({ settings, league, busy }: Sources) {
     const chosen = settings();
     if (!chosen?.stashPrices) return false;
     const layout = readLayout(image);
-    if (!layout) return false;
+    if (!layout) return debugLog("stash prices: no stash grid seen on screen"), false;
     redraw = undefined;
     const grid = stashGrid(image.game, layout);
     const line = Math.round(image.game.height / 60);

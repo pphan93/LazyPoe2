@@ -51,7 +51,7 @@ fn stash_size(width: i32, height: i32) -> (i32, i32) {
 /// The same with room for the controller layout, whose stash is further right, most of all on a wide screen.
 fn wide_size(width: i32, height: i32) -> (i32, i32) {
     let extra = (width - height * 16 / 9).max(0);
-    (width.min(height * 83 / 100 + extra * 43 / 100), height * 77 / 100)
+    (width.min(height * 83 / 100 + extra / 2), height * 77 / 100)
 }
 
 /// The stash part of the last screen read's image, for the overlay to look for the Currency tab in.
@@ -192,7 +192,7 @@ mod tests {
         assert!(stash_part(&image(1600, 900), false).is_none());
         let wide = stash_part(&image(1920, 1080), true).unwrap();
         assert_eq!((wide.width, wide.height), (896, 831));
-        assert_eq!(wide_size(3440, 1440), (1573, 1108));
+        assert_eq!(wide_size(3440, 1440), (1635, 1108));
 
         assert!(keep_stash(7, &image(1920, 1080), (-7, 5), false).is_some_and(|s| (s.x, s.y, s.game.width, s.game.height) == (-7, 5, 1920, 1080)));
         assert!(screen_read_stash(7).is_ok());

@@ -38,6 +38,9 @@ describe("the tab on screen", () => {
     expect(seen).toMatchObject({ quad: layout.quad, controller: layout.controller });
     if (!layout.controller) expect(seen.folder).toBe(layout.folder);
   });
+  it("is centred with the controller on a wide screen (measured at 3440 x 1440)", () => {
+    expect(stashGrid({ width: 3440, height: 1440 }, { quad: false, folder: false, controller: true })).toEqual({ left: expect.closeTo(751, 0), top: expect.closeTo(224, 0), cell: expect.closeTo(72, 0) });
+  });
   it("is told from the user's other tabs, and isn't seen in anything else", () => {
     const layout = { quad: false, folder: true, controller: false }, image = picture(layout, ITEMS);
     const other = [{ x: 8, y: 8, w: 2, h: 4 }, { x: 0, y: 0, w: 1, h: 1 }];

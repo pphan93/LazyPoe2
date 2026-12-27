@@ -22,7 +22,7 @@ export const sideOf = (quad: boolean) => (quad ? 24 : 12);
 export function stashGrid({ width, height }: Picture["game"], { quad, folder, controller }: Layout): Grid {
   const wider = width / height - 16 / 9;
   const at = controller
-    ? { left: 311 / 1440 + 0.43 * wider, top: 229 / 1440, cell: 72 / 1440, row: 5 / 1440 }
+    ? { left: 311 / 1440 + wider / 2, top: 229 / 1440, cell: 72 / 1440, row: 5 / 1440 }
     : { left: 17 / 1080, top: 161 / 1080, cell: 52.5 / 1080, row: 47 / 1440 };
   return { left: height * at.left, top: height * (folder ? at.top : at.top - at.row), cell: (height * at.cell) / (quad ? 2 : 1) };
 }
